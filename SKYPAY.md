@@ -20,11 +20,26 @@ Both → settleSkypayOrder(order_no):
    GET /api/v1/checkout/payments-verify/DRK-XXXXXX  with  Key: <api key>
    paid only when  data.status === "complete"  AND  amount === orders.total
    → orders.payment_status = paid, paid_at, paid_by = skypay
+   → orders.status = confirmed (when it was pending) — no manual step
 ```
 
 The redirect is never trusted on its own — anyone can open it. Every settle
 re-verifies against SkyPay's API, and the DB update is guarded so the return
 URL and the webhook can both fire for the same order safely.
+
+## Automatic only — no manual payment methods
+
+Checkout offers exactly two options: **Pay online** (SkyPay, settled and
+confirmed automatically) and **Cash on Delivery** (marked paid automatically
+when the order is marked Delivered).
+
+The old manual eSewa / Khalti / bank-transfer flow is retired:
+
+- `POST /api/orders` rejects `esewa`, `khalti` and `bank_transfer` with HTTP 400.
+- The admin Settings page only has the Cash on Delivery toggle; saving forces
+  `esewa_enabled`, `khalti_enabled` and `bank_enabled` to `false` and leaves the
+  previously saved numbers in the database untouched.
+- Old orders that used those methods still display with their labels.
 
 ## Files
 
