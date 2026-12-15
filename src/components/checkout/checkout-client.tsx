@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Loader2, Truck, Banknote, Wallet, Landmark, QrCode, CreditCard, ShieldCheck } from "lucide-react";
+import { Loader2, Truck, Banknote, CreditCard, ShieldCheck } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Turnstile } from "@/components/turnstile";
@@ -27,8 +27,8 @@ export function CheckoutClient({
     customer_name: "", phone: "", email: "", district: "", city: "",
     address: "", landmark: "", notes: "",
   });
-  const [payment, setPayment] = useState<PaymentMethod>("cod");
-  const [reference, setReference] = useState("");
+  // Online payment is picked first so the default path is the automatic one.
+  const [payment, setPayment] = useState<PaymentMethod>(skypayEnabled ? "skypay" : "cod");
   const [token, setToken] = useState("");
   const [hp, setHp] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -42,12 +42,11 @@ export function CheckoutClient({
 
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Two ways to pay: SkyPay (verified and settled automatically) and cash on
+  // delivery. Manual wallet / bank transfers were retired.
   const methods: { id: PaymentMethod; label: string; desc: string; icon: typeof Truck; enabled: boolean }[] = [
     { id: "skypay", label: "Pay online", desc: "eSewa, Khalti or card via SkyPay", icon: CreditCard, enabled: skypayEnabled },
     { id: "cod", label: "Cash on Delivery", desc: "Pay when your order arrives", icon: Banknote, enabled: settings?.cod_enabled ?? true },
-    { id: "esewa", label: "eSewa", desc: "Pay via eSewa wallet", icon: Wallet, enabled: settings?.esewa_enabled ?? false },
-    { id: "khalti", label: "Khalti", desc: "Pay via Khalti wallet", icon: Wallet, enabled: settings?.khalti_enabled ?? false },
-    { id: "bank_transfer", label: "Bank Transfer / QR", desc: "Transfer to our bank or scan QR", icon: Landmark, enabled: settings?.bank_enabled ?? true },
   ];
   const activeMethods = methods.filter((m) => m.enabled);
 
@@ -62,10 +61,6 @@ export function CheckoutClient({
       setError("Please enter your delivery district and address.");
       return;
     }
-    if (payment !== "cod" && payment !== "skypay" && !reference.trim()) {
-      setError("Please paste the transaction ID from your payment so we can confirm the order.");
-      return;
-    }
     setSubmitting(true);
     try {
       const res = await fetch("/api/orders", {
@@ -74,7 +69,6 @@ export function CheckoutClient({
         body: JSON.stringify({
           ...form,
           payment_method: payment,
-          payment_reference: reference.trim() || null,
           items,
           turnstileToken: token,
           [HONEYPOT_FIELD]: hp,
@@ -89,7 +83,7 @@ export function CheckoutClient({
         window.location.href = data.checkout_url as string;
         return;
       }
-      // Order saved but the checkout could not be opened (or it is a manual method).
+      // Order saved (cash on delivery) or the checkout could not be opened.
       const state = data.payment_error ? "&payment=pending" : "";
       router.push(`/order-confirmation?order=${data.order_no}${state}`);
     } catch (e) {
@@ -183,67 +177,12 @@ export function CheckoutClient({
             </div>
           )}
 
-          {payment !== "cod" && payment !== "skypay" && (
+          {payment === "cod" && (
             <div className="mt-4 rounded-xl bg-cream-200 p-4 text-sm">
-              <p className="font-semibold text-charcoal-800">
-                {payment === "bank_transfer"
-                  ? "Pay by bank transfer or QR"
-                  : `Pay with ${payment === "esewa" ? "eSewa" : "Khalti"}`}
+              <p className="font-semibold text-charcoal-800">Pay in cash when it arrives</p>
+              <p className="mt-1 text-charcoal-500">
+                We&apos;ll call to confirm the delivery address before it is made. We deliver across Nepal.
               </p>
-
-              {payment === "esewa" && (
-                <p className="mt-1 text-charcoal-500">
-                  Send <strong>{formatNPR(total)}</strong> to eSewa{" "}
-                  <span className="font-mono font-semibold text-charcoal-800">
-                    {settings?.esewa_id || "Not set up yet"}
-                  </span>
-                </p>
-              )}
-              {payment === "khalti" && (
-                <p className="mt-1 text-charcoal-500">
-                  Send <strong>{formatNPR(total)}</strong> to Khalti{" "}
-                  <span className="font-mono font-semibold text-charcoal-800">
-                    {settings?.khalti_id || "Not set up yet"}
-                  </span>
-                </p>
-              )}
-              {payment === "bank_transfer" && (
-                <div className="mt-1 space-y-1 text-charcoal-500">
-                  <p>
-                    Transfer <strong>{formatNPR(total)}</strong> to:
-                  </p>
-                  <p className="font-mono font-semibold text-charcoal-800">
-                    {settings?.bank_name || "Not set up yet"}
-                    {settings?.bank_account_number
-                      ? ` · ${settings.bank_account_number}`
-                      : " · add account in admin settings"}
-                  </p>
-                  {settings?.bank_account_name && <p>{settings.bank_account_name}</p>}
-                  {settings?.bank_qr_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={settings.bank_qr_url}
-                      alt="Bank QR code"
-                      className="mt-2 h-40 w-40 rounded-lg bg-white object-contain p-2"
-                    />
-                  )}
-                </div>
-              )}
-
-              {settings?.payment_note && (
-                <p className="mt-2 text-xs text-charcoal-400">{settings.payment_note}</p>
-              )}
-
-              <div className="mt-3">
-                <Field label="Transaction ID" htmlFor="payment_reference" hint="Paste the id from your payment receipt">
-                  <Input
-                    id="payment_reference"
-                    value={reference}
-                    onChange={(e) => setReference(e.target.value)}
-                    placeholder="e.g. 8H4K2L9M"
-                  />
-                </Field>
-              </div>
             </div>
           )}
         </section>

@@ -33,7 +33,8 @@ export default async function TermsPage() {
       </LegalSection>
       <LegalSection heading="Payment">
         <p>
-          We accept <mark className="hl-blush">Cash on Delivery</mark>, and (where enabled) eSewa, Khalti and bank transfer. Custom
+          You can pay online with eSewa, Khalti or card through SkyPay, or pay
+          with <mark className="hl-blush">Cash on Delivery</mark> when your order arrives. Custom
           orders may require advance confirmation before we begin crafting.
         </p>
       </LegalSection>

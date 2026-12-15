@@ -13,17 +13,39 @@ export async function updateOrderStatus(formData: FormData) {
   if (!id || !status) return;
 
   const supabase = createClient();
-  const { error } = await supabase.from("orders").update({ status }).eq("id", id);
+
+  const update: Record<string, unknown> = { status };
+  let autoPaid = false;
+
+  if (status === "delivered") {
+    // Cash on delivery is settled by the courier collecting the cash, so the
+    // order is marked paid as soon as it is marked delivered — no separate
+    // payment step to remember.
+    const { data: order } = await supabase
+      .from("orders")
+      .select("payment_method, payment_status")
+      .eq("id", id)
+      .maybeSingle();
+    if (order && order.payment_method === "cod" && order.payment_status !== "paid") {
+      update.payment_status = "paid";
+      update.paid_at = new Date().toISOString();
+      update.paid_by = "cod";
+      autoPaid = true;
+    }
+  }
+
+  const { error } = await supabase.from("orders").update(update).eq("id", id);
   if (error) return;
 
   await supabase.from("order_events").insert({
     order_id: id,
     status,
-    note: note || null,
+    note: note || (autoPaid ? "Cash collected on delivery. Marked paid automatically." : null),
   });
 
   revalidatePath(`/admin/orders/${id}`);
   revalidatePath("/admin/orders");
+  revalidatePath("/admin/payments");
   revalidatePath("/admin");
   revalidatePath("/track");
 }

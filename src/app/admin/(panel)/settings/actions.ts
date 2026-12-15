@@ -76,19 +76,20 @@ export async function saveSettings(formData: FormData) {
     hero_headline: String(formData.get("hero_headline") ?? "").trim(),
     hero_tagline: String(formData.get("hero_tagline") ?? "").trim(),
     cod_enabled: formData.get("cod_enabled") === "on",
-    esewa_enabled: formData.get("esewa_enabled") === "on",
-    khalti_enabled: formData.get("khalti_enabled") === "on",
-    bank_enabled: formData.get("bank_enabled") === "on",
-    // Manual payment destinations — blank strings become null so checkout
-    // can treat "not configured" and "cleared" the same way.
-    esewa_id: text(formData.get("esewa_id")),
-    khalti_id: text(formData.get("khalti_id")),
-    bank_name: text(formData.get("bank_name")),
-    bank_account_name: text(formData.get("bank_account_name")),
-    bank_account_number: text(formData.get("bank_account_number")),
-    bank_qr_url: text(formData.get("bank_qr_url")),
-    payment_note: text(formData.get("payment_note")),
+    // Manual transfers (eSewa / Khalti / bank) are retired: checkout only
+    // offers SkyPay and Cash on Delivery. Force these off so a stale tab or a
+    // replayed post cannot switch a manual method back on.
+    esewa_enabled: false,
+    khalti_enabled: false,
+    bank_enabled: false,
   };
+
+  // The old manual destinations are no longer on the settings form. Only touch
+  // them if a form actually sent them, so saving never wipes the numbers that
+  // were entered earlier.
+  for (const key of PAYMENT_COLUMNS) {
+    if (formData.has(key)) payload[key] = text(formData.get(key));
+  }
 
   const { error, warning } = await writeSettings(payload);
 

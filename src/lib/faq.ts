@@ -66,7 +66,7 @@ export const faqGroups: FaqGroup[] = [
     items: [
       {
         q: "How do I pay?",
-        a: "We offer Cash on Delivery, and (where enabled) eSewa, Khalti and bank transfer / QR. You choose at checkout.",
+        a: "Pay online with eSewa, Khalti or card (secured by SkyPay), or choose Cash on Delivery and pay when your order arrives. You pick at checkout.",
       },
       {
         q: "Can I return a custom piece?",

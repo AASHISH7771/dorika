@@ -310,6 +310,10 @@ export async function settleSkypayOrder(orderNo: string): Promise<SettleResult> 
     return { ok: false, reason: "amount_mismatch" };
   }
 
+  // A paid order needs no manual review: it moves straight from pending to
+  // confirmed in the same write, so the workshop can start on it immediately.
+  const nextStatus = order.status === "pending" ? "confirmed" : order.status;
+
   const { data: updated, error: updErr } = await admin
     .from("orders")
     .update({
@@ -317,6 +321,7 @@ export async function settleSkypayOrder(orderNo: string): Promise<SettleResult> 
       paid_at: new Date().toISOString(),
       paid_by: "skypay",
       payment_reference: order.payment_reference || `skypay:${order.order_no}`,
+      status: nextStatus,
     })
     .eq("id", order.id)
     .neq("payment_status", "paid")
@@ -330,8 +335,11 @@ export async function settleSkypayOrder(orderNo: string): Promise<SettleResult> 
 
   await admin.from("order_events").insert({
     order_id: order.id,
-    status: order.status,
-    note: `Payment received via SkyPay (Rs. ${orderTotal}).`,
+    status: nextStatus,
+    note:
+      nextStatus !== order.status
+        ? `Payment received via SkyPay (Rs. ${orderTotal}). Order confirmed automatically.`
+        : `Payment received via SkyPay (Rs. ${orderTotal}).`,
   });
 
   return { ok: true, reason: "paid" };

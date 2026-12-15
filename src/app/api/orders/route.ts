@@ -25,7 +25,6 @@ interface OrderBody {
   items: CartItem[];
   [HONEYPOT_FIELD]?: string;
   turnstileToken?: string;
-  payment_reference?: string | null;
 }
 
 export async function POST(req: NextRequest) {
@@ -63,24 +62,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
   }
 
+  // Only two ways to pay: SkyPay (settled automatically by webhook/verify) and
+  // cash on delivery. The old manual eSewa / Khalti / bank transfers are
+  // retired — reject them so a stale tab or scripted request cannot create an
+  // order that would sit waiting for someone to confirm a transfer by hand.
   const method: PaymentMethod = body.payment_method ?? "cod";
-  // SkyPay orders are paid online: no transaction id to collect, and the order
-  // can only exist if the gateway is actually configured.
-  const isSkypay = method === "skypay";
-  if (isSkypay && !isSkypayEnabled()) {
+  if (method !== "cod" && method !== "skypay") {
     return NextResponse.json(
-      { error: "Online payment is unavailable right now. Please choose another method." },
+      { error: "That payment method is no longer available. Please pay online or choose cash on delivery." },
       { status: 400 }
     );
   }
-
-  // Non-COD orders are paid manually to the shop wallet or bank account, so we
-  // need the transaction id to reconcile the transfer against the statement.
-  const isManualPayment = method !== "cod" && !isSkypay;
-  const reference = String(body.payment_reference ?? "").trim().slice(0, 120);
-  if (isManualPayment && !reference) {
+  const isSkypay = method === "skypay";
+  if (isSkypay && !isSkypayEnabled()) {
     return NextResponse.json(
-      { error: "Please paste the transaction ID from your payment." },
+      { error: "Online payment is unavailable right now. Please choose cash on delivery." },
       { status: 400 }
     );
   }
@@ -145,11 +141,11 @@ export async function POST(req: NextRequest) {
       delivery_fee: deliveryFee,
       total,
       payment_method: method,
-      // COD settles on delivery; manual transfers and SkyPay orders stay
-      // pending until the owner confirms the transfer, or until SkyPay's
-      // verify endpoint says the payment is complete.
-      payment_status: isManualPayment || isSkypay ? "pending" : "unpaid",
-      payment_reference: reference || null,
+      // COD settles on delivery (marking the order delivered also marks it
+      // paid). SkyPay orders stay pending until its verify endpoint reports
+      // the payment complete, at which point the order is settled and
+      // confirmed without anyone touching it.
+      payment_status: isSkypay ? "pending" : "unpaid",
       status: "pending",
     })
     .select()

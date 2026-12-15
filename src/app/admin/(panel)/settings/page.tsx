@@ -136,38 +136,18 @@ export default async function SettingsPage({
           <legend className="px-2 font-extrabold">Payment methods</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <PaymentToggle name="cod_enabled" label="Cash on Delivery" defaultChecked={v.cod_enabled} />
-            <PaymentToggle name="bank_enabled" label="Bank Transfer" defaultChecked={v.bank_enabled} />
-            <PaymentToggle name="esewa_enabled" label="eSewa" defaultChecked={v.esewa_enabled} />
-            <PaymentToggle name="khalti_enabled" label="Khalti" defaultChecked={v.khalti_enabled} />
           </div>
-          <div className="mt-5 grid gap-4 border-t border-charcoal-100 pt-5 sm:grid-cols-2">
-            <Field label="eSewa ID / number" htmlFor="esewa_id" hint="Shown at checkout when eSewa is on">
-              <Input id="esewa_id" name="esewa_id" defaultValue={v.esewa_id ?? ""} placeholder="98XXXXXXXX" />
-            </Field>
-            <Field label="Khalti ID / number" htmlFor="khalti_id" hint="Shown at checkout when Khalti is on">
-              <Input id="khalti_id" name="khalti_id" defaultValue={v.khalti_id ?? ""} placeholder="98XXXXXXXX" />
-            </Field>
-            <Field label="Bank name" htmlFor="bank_name">
-              <Input id="bank_name" name="bank_name" defaultValue={v.bank_name ?? ""} placeholder="Global IME Bank" />
-            </Field>
-            <Field label="Account holder name" htmlFor="bank_account_name">
-              <Input id="bank_account_name" name="bank_account_name" defaultValue={v.bank_account_name ?? ""} />
-            </Field>
-            <Field label="Account number" htmlFor="bank_account_number">
-              <Input id="bank_account_number" name="bank_account_number" defaultValue={v.bank_account_number ?? ""} />
-            </Field>
-            <Field label="Bank QR image URL" htmlFor="bank_qr_url" hint="Optional — paste a link or /path/to.png">
-              <Input id="bank_qr_url" name="bank_qr_url" defaultValue={v.bank_qr_url ?? ""} />
-            </Field>
-            <div className="sm:col-span-2">
-              <Field label="Payment note" htmlFor="payment_note" hint="Extra instructions shown to the customer">
-                <Textarea id="payment_note" name="payment_note" defaultValue={v.payment_note ?? ""} placeholder="After paying, send the screenshot on WhatsApp so we can confirm faster." />
-              </Field>
-            </div>
+          <div className="mt-4 rounded-xl bg-cream-200 p-4 text-sm">
+            <p className="font-semibold text-charcoal-800">Online payment is automatic</p>
+            <p className="mt-1 text-charcoal-500">
+              “Pay online” (eSewa, Khalti or card via SkyPay) is offered whenever the SkyPay keys are set
+              on the server. SkyPay confirms each payment, marks the order paid and moves it to Confirmed
+              on its own — there is nothing to review here.
+            </p>
           </div>
           <p className="mt-3 text-xs text-charcoal-400">
-            Payments are collected manually: the customer transfers to the details above and enters the
-            transaction id at checkout. You confirm each order with “Mark as paid”.
+            Manual eSewa / Khalti / bank transfers are switched off and do not appear at checkout.
+            Cash on Delivery orders are marked paid automatically when you mark them Delivered.
           </p>
         </fieldset>
 
