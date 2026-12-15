@@ -13,6 +13,7 @@ const METHOD_LABEL: Record<string, string> = {
   esewa: "eSewa",
   khalti: "Khalti",
   bank_transfer: "Bank Transfer",
+  skypay: "SkyPay (online)",
 };
 
 export default async function PaymentsPage({ searchParams }: { searchParams: { payment?: string } }) {

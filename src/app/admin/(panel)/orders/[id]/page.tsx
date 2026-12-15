@@ -18,6 +18,7 @@ const PAYMENT_METHOD_LABEL: Record<string, string> = {
   esewa: "eSewa",
   khalti: "Khalti",
   bank_transfer: "Bank Transfer",
+  skypay: "SkyPay (online)",
 };
 
 export default async function OrderDetailPage({ params }: { params: { id: string } }) {
@@ -62,7 +63,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
         <span className="text-sm text-charcoal-400">{formatDateTime(order.created_at)}</span>
       </div>
 
-      {order.payment_reference && (
+      {order.payment_reference && order.payment_method !== "skypay" && (
         <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm">
           <span className="font-semibold text-charcoal-700">
             {order.payment_method === "bank_transfer"

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check, Package } from "lucide-react";
+import { AlertCircle, Check, CreditCard, Package } from "lucide-react";
 import { getStoreInfo } from "@/lib/store-info";
 import { waHref } from "@/lib/store-types";
 import { getSettings } from "@/lib/queries";
@@ -13,9 +13,13 @@ export const metadata: Metadata = {
 export default async function OrderConfirmationPage({
   searchParams,
 }: {
-  searchParams: { order?: string };
+  searchParams: { order?: string; payment?: string };
 }) {
   const orderNo = searchParams.order ?? "";
+  // "paid" / "pending" / "failed" come from the SkyPay return handler.
+  const paymentState = searchParams.payment;
+  const paymentIncomplete = paymentState === "pending" || paymentState === "failed";
+  const paymentPaid = paymentState === "paid";
   const waMsg = `Hi Dorika, I just placed order ${orderNo}. I'd like to confirm it.`;
 
   // Shop-wide payment destinations. Deliberately not order-specific so this
@@ -29,12 +33,30 @@ export default async function OrderConfirmationPage({
     <div className="bg-cream-100">
       <div className="container-page flex min-h-[70vh] items-center justify-center py-16">
         <div className="mx-auto max-w-xl rounded-2xl border border-charcoal-100 bg-white p-8 text-center shadow-card">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-            <Check className="h-8 w-8 text-green-600" />
+          <div
+            className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${
+              paymentIncomplete ? "bg-amber-100" : "bg-green-100"
+            }`}
+          >
+            {paymentIncomplete ? (
+              <AlertCircle className="h-8 w-8 text-amber-600" />
+            ) : (
+              <Check className="h-8 w-8 text-green-600" />
+            )}
           </div>
-          <h1 className="mt-5 text-3xl font-extrabold">Thank you for your order!</h1>
+          <h1 className="mt-5 text-3xl font-extrabold">
+            {paymentIncomplete
+              ? "Order saved — payment not completed"
+              : paymentPaid
+                ? "Payment received. Thank you!"
+                : "Thank you for your order!"}
+          </h1>
           <p className="mt-2 text-charcoal-500">
-            We&apos;ve received your order and will confirm it shortly.
+            {paymentIncomplete
+              ? "Your order is saved, but we haven't received the payment yet. You can try again below — nothing has been charged."
+              : paymentPaid
+                ? "We've got your payment and your order is confirmed. We'll start making it right away."
+                : "We've received your order and will confirm it shortly."}
           </p>
 
           {orderNo && (
@@ -42,6 +64,15 @@ export default async function OrderConfirmationPage({
               <p className="text-sm text-charcoal-400">Your Order ID</p>
               <p className="text-2xl font-extrabold tracking-wide text-terracotta-600">{orderNo}</p>
             </div>
+          )}
+
+          {paymentIncomplete && orderNo && (
+            <a
+              href={`/api/payments/skypay/start?order=${encodeURIComponent(orderNo)}`}
+              className="btn-primary btn-lg mt-6 w-full"
+            >
+              <CreditCard className="h-4 w-4" /> Try payment again
+            </a>
           )}
 
           {hasManualPayment && (

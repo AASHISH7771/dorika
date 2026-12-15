@@ -7,6 +7,7 @@ import {
 import { generateOrderNo, isValidNepaliPhone } from "@/lib/utils";
 import { sendEmail, orderConfirmationHtml } from "@/lib/email";
 import { siteConfig } from "@/lib/config";
+import { createSkypayCheckout, isSkypayEnabled } from "@/lib/skypay";
 import type { CartItem, PaymentMethod } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -62,9 +63,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
   }
 
+  const method: PaymentMethod = body.payment_method ?? "cod";
+  // SkyPay orders are paid online: no transaction id to collect, and the order
+  // can only exist if the gateway is actually configured.
+  const isSkypay = method === "skypay";
+  if (isSkypay && !isSkypayEnabled()) {
+    return NextResponse.json(
+      { error: "Online payment is unavailable right now. Please choose another method." },
+      { status: 400 }
+    );
+  }
+
   // Non-COD orders are paid manually to the shop wallet or bank account, so we
   // need the transaction id to reconcile the transfer against the statement.
-  const isManualPayment = (body.payment_method ?? "cod") !== "cod";
+  const isManualPayment = method !== "cod" && !isSkypay;
   const reference = String(body.payment_reference ?? "").trim().slice(0, 120);
   if (isManualPayment && !reference) {
     return NextResponse.json(
@@ -132,10 +144,11 @@ export async function POST(req: NextRequest) {
       subtotal,
       delivery_fee: deliveryFee,
       total,
-      payment_method: body.payment_method ?? "cod",
-      // COD settles on delivery; manual transfers stay pending until the owner
-      // confirms them against the wallet/bank statement.
-      payment_status: isManualPayment ? "pending" : "unpaid",
+      payment_method: method,
+      // COD settles on delivery; manual transfers and SkyPay orders stay
+      // pending until the owner confirms the transfer, or until SkyPay's
+      // verify endpoint says the payment is complete.
+      payment_status: isManualPayment || isSkypay ? "pending" : "unpaid",
       payment_reference: reference || null,
       status: "pending",
     })
@@ -168,6 +181,27 @@ export async function POST(req: NextRequest) {
         kind: "order",
       }),
     });
+  }
+
+  // SkyPay: hand the customer to the hosted checkout. The amount and code come
+  // from the order we just stored, never from anything the browser sent.
+  if (isSkypay) {
+    const site = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || siteConfig.url).replace(/\/+$/, "");
+    try {
+      const session = await createSkypayCheckout({
+        amount: total,
+        code: order_no,
+        name: body.customer_name.trim(),
+        successUrl: `${site}/api/payments/skypay/return?order=${encodeURIComponent(order_no)}`,
+        failureUrl: `${site}/order-confirmation?order=${encodeURIComponent(order_no)}&payment=failed`,
+      });
+      return NextResponse.json({ order_no, total, ok: true, checkout_url: session.url });
+    } catch (err) {
+      // The order exists and is safe — the customer can retry from the
+      // confirmation page, so this is not a failed order.
+      console.error("[orders] skypay checkout could not be created:", err);
+      return NextResponse.json({ order_no, total, ok: true, payment_error: true });
+    }
   }
 
   return NextResponse.json({ order_no, total, ok: true });

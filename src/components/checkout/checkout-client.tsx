@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Loader2, Truck, Banknote, Wallet, Landmark, QrCode } from "lucide-react";
+import { Loader2, Truck, Banknote, Wallet, Landmark, QrCode, CreditCard, ShieldCheck } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Turnstile } from "@/components/turnstile";
@@ -12,7 +12,14 @@ import { displayImage } from "@/lib/config";
 import { formatNPR, cn, isValidNepaliPhone } from "@/lib/utils";
 import type { PaymentMethod, Settings } from "@/lib/types";
 
-export function CheckoutClient({ settings }: { settings: Settings | null }) {
+export function CheckoutClient({
+  settings,
+  skypayEnabled = false,
+}: {
+  settings: Settings | null;
+  /** True when the SkyPay gateway is configured for this environment. */
+  skypayEnabled?: boolean;
+}) {
   const router = useRouter();
   const { items, subtotal, clear } = useCart();
 
@@ -36,6 +43,7 @@ export function CheckoutClient({ settings }: { settings: Settings | null }) {
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const methods: { id: PaymentMethod; label: string; desc: string; icon: typeof Truck; enabled: boolean }[] = [
+    { id: "skypay", label: "Pay online", desc: "eSewa, Khalti or card via SkyPay", icon: CreditCard, enabled: skypayEnabled },
     { id: "cod", label: "Cash on Delivery", desc: "Pay when your order arrives", icon: Banknote, enabled: settings?.cod_enabled ?? true },
     { id: "esewa", label: "eSewa", desc: "Pay via eSewa wallet", icon: Wallet, enabled: settings?.esewa_enabled ?? false },
     { id: "khalti", label: "Khalti", desc: "Pay via Khalti wallet", icon: Wallet, enabled: settings?.khalti_enabled ?? false },
@@ -54,7 +62,7 @@ export function CheckoutClient({ settings }: { settings: Settings | null }) {
       setError("Please enter your delivery district and address.");
       return;
     }
-    if (payment !== "cod" && !reference.trim()) {
+    if (payment !== "cod" && payment !== "skypay" && !reference.trim()) {
       setError("Please paste the transaction ID from your payment so we can confirm the order.");
       return;
     }
@@ -75,7 +83,15 @@ export function CheckoutClient({ settings }: { settings: Settings | null }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Checkout failed.");
       clear();
-      router.push(`/order-confirmation?order=${data.order_no}`);
+      // Online payment: the order is stored, now hand over to SkyPay's hosted
+      // checkout. A full navigation, not a router push — it leaves the site.
+      if (data.checkout_url) {
+        window.location.href = data.checkout_url as string;
+        return;
+      }
+      // Order saved but the checkout could not be opened (or it is a manual method).
+      const state = data.payment_error ? "&payment=pending" : "";
+      router.push(`/order-confirmation?order=${data.order_no}${state}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
       setSubmitting(false);
@@ -154,7 +170,20 @@ export function CheckoutClient({ settings }: { settings: Settings | null }) {
             ))}
           </div>
 
-          {payment !== "cod" && (
+          {payment === "skypay" && (
+            <div className="mt-4 flex items-start gap-3 rounded-xl bg-cream-200 p-4 text-sm">
+              <ShieldCheck className="mt-0.5 h-5 w-5 flex-none text-terracotta-600" />
+              <div>
+                <p className="font-semibold text-charcoal-800">Pay securely via SkyPay</p>
+                <p className="mt-1 text-charcoal-500">
+                  You&apos;ll be taken to SkyPay&apos;s checkout to pay with eSewa, Khalti or card.
+                  Your order is saved first, so it isn&apos;t lost if the payment is cancelled.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {payment !== "cod" && payment !== "skypay" && (
             <div className="mt-4 rounded-xl bg-cream-200 p-4 text-sm">
               <p className="font-semibold text-charcoal-800">
                 {payment === "bank_transfer"
@@ -259,7 +288,13 @@ export function CheckoutClient({ settings }: { settings: Settings | null }) {
         {error && <p className="mt-3 rounded-lg bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700">{error}</p>}
 
         <button type="submit" disabled={submitting || !token} className="btn-primary btn-lg mt-4 w-full">
-          {submitting ? <><Loader2 className="h-5 w-5 animate-spin" /> Placing order…</> : `Place order · ${formatNPR(total)}`}
+          {submitting ? (
+            <><Loader2 className="h-5 w-5 animate-spin" /> {payment === "skypay" ? "Opening payment…" : "Placing order…"}</>
+          ) : payment === "skypay" ? (
+            `Continue to payment · ${formatNPR(total)}`
+          ) : (
+            `Place order · ${formatNPR(total)}`
+          )}
         </button>
         <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-charcoal-400">
           <Truck className="h-3.5 w-3.5" /> Delivered across Nepal

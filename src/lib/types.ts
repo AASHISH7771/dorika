@@ -7,7 +7,7 @@ export type OrderStatus =
 
 export type CustomStatus = OrderStatus;
 
-export type PaymentMethod = "cod" | "esewa" | "khalti" | "bank_transfer";
+export type PaymentMethod = "cod" | "esewa" | "khalti" | "bank_transfer" | "skypay";
 export type PaymentStatus = "unpaid" | "pending" | "paid" | "refunded" | "failed";
 export type UserRole = "customer" | "admin";
 
