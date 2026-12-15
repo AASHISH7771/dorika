@@ -140,7 +140,7 @@ export default async function SettingsPage({
           <div className="mt-4 rounded-xl bg-cream-200 p-4 text-sm">
             <p className="font-semibold text-charcoal-800">Online payment is automatic</p>
             <p className="mt-1 text-charcoal-500">
-              “Pay online” (eSewa, Khalti or card via SkyPay) is offered whenever the SkyPay keys are set
+              “Pay online” (SkyPay) is offered whenever the SkyPay keys are set
               on the server. SkyPay confirms each payment, marks the order paid and moves it to Confirmed
               on its own — there is nothing to review here.
             </p>

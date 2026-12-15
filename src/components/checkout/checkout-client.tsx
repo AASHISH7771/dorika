@@ -45,7 +45,7 @@ export function CheckoutClient({
   // Two ways to pay: SkyPay (verified and settled automatically) and cash on
   // delivery. Manual wallet / bank transfers were retired.
   const methods: { id: PaymentMethod; label: string; desc: string; icon: typeof Truck; enabled: boolean }[] = [
-    { id: "skypay", label: "Pay online", desc: "eSewa, Khalti or card via SkyPay", icon: CreditCard, enabled: skypayEnabled },
+    { id: "skypay", label: "Pay online", desc: "Pay securely via SkyPay", icon: CreditCard, enabled: skypayEnabled },
     { id: "cod", label: "Cash on Delivery", desc: "Pay when your order arrives", icon: Banknote, enabled: settings?.cod_enabled ?? true },
   ];
   const activeMethods = methods.filter((m) => m.enabled);
@@ -170,7 +170,7 @@ export function CheckoutClient({
               <div>
                 <p className="font-semibold text-charcoal-800">Pay securely via SkyPay</p>
                 <p className="mt-1 text-charcoal-500">
-                  You&apos;ll be taken to SkyPay&apos;s checkout to pay with eSewa, Khalti or card.
+                  You&apos;ll be taken to SkyPay&apos;s secure checkout to finish the payment.
                   Your order is saved first, so it isn&apos;t lost if the payment is cancelled.
                 </p>
               </div>
